@@ -1,0 +1,420 @@
+{% extends 'base.html' %}
+
+{% block title %}Fin Dash CFO Portal - Dashboard and Analytics{% endblock %}
+
+{% block content %}
+<div class="row g-4 animate-fade-in">
+    <!-- Left Column: File Import and Selection -->
+    <div class="col-lg-4">
+        <!-- Import Card -->
+        <div class="glass-card mb-4">
+            <h5 class="fw-bold mb-3"><i class="fa-solid fa-file-import text-primary me-2"></i>Import Spreadsheet</h5>
+            <form method="POST" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="mb-3">
+                    {{ upload_form.file }}
+                    {% if upload_form.file.help_text %}
+                        <div class="form-text text-secondary mt-1" style="font-size: 0.8rem;">{{ upload_form.file.help_text }}</div>
+                    {% endif %}
+                    {% if upload_form.file.errors %}
+                        {% for error in upload_form.file.errors %}
+                            <div class="text-danger mt-1 text-sm"><i class="fa-solid fa-triangle-exclamation me-1"></i>{{ error }}</div>
+                        {% endfor %}
+                    {% endif %}
+                </div>
+                <button type="submit" class="btn btn-gradient-primary w-100 py-2">
+                    <i class="fa-solid fa-plus me-1"></i>Import File
+                </button>
+            </form>
+        </div>
+
+        <!-- Files Sidebar List -->
+        <div class="glass-card">
+            <h5 class="fw-bold mb-3"><i class="fa-solid fa-folder text-primary me-2"></i>Available Reports</h5>
+            {% if user_files %}
+                <div class="list-group list-group-flush border-0" style="max-height: 400px; overflow-y: auto;">
+                    {% for f in user_files %}
+                        <div class="list-group-item bg-transparent border-0 px-0 py-2 d-flex justify-content-between align-items-center">
+                            <div class="me-2 text-truncate">
+                                <a href="?file_id={{ f.id }}" class="text-decoration-none {% if f.id|stringformat:'s' == selected_file_id %}text-primary fw-bold{% else %}text-secondary{% endif %}">
+                                    <i class="fa-solid {% if f.file_extension == '.csv' %}fa-file-csv{% else %}fa-file-excel{% endif %} me-2"></i>{{ f.filename }}
+                                </a>
+                                <div class="text-xs text-muted mt-1" style="font-size: 0.75rem;">
+                                    Imported: {{ f.uploaded_at|date:"M d, Y" }}
+                                </div>
+                            </div>
+                            <div>
+                                <a href="{% url 'delete_file' f.id %}" class="btn btn-sm btn-outline-danger border-0" onclick="return confirm('Remove file? Saved charts for this file will be lost.');" title="Remove">
+                                    <i class="fa-regular fa-trash-can"></i>
+                                </a>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="text-secondary text-sm my-3">No spreadsheets imported. Select a file above to begin analysis.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Right Column: Interactive Controls -->
+    <div class="col-lg-8">
+        {% if file_obj %}
+            <!-- CFO Specialized Dashboard Notification -->
+            {% if is_cfo_file %}
+                <div class="glass-card mb-4 border border-primary animate-fade-in" style="background: rgba(30, 58, 138, 0.04);">
+                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+                        <div>
+                            <h5 class="fw-bold text-primary mb-1"><i class="fa-solid fa-chart-line me-2"></i>Structured CFO Analytics Active</h5>
+                            <p class="text-secondary mb-0 text-sm">This workbook matches standard P&L and Balance Sheet layouts. Open the pre-mapped CFO Dashboard.</p>
+                        </div>
+                        <a href="{% url 'cfo_dashboard' file_obj.id %}" class="btn btn-gradient-primary py-2 px-4 fw-bold shadow-lg">
+                            <i class="fa-solid fa-gauge-high me-2"></i>Open CFO Dashboard
+                        </a>
+                    </div>
+                </div>
+            {% endif %}
+
+            <!-- Chart Customizer -->
+            <div class="glass-card mb-4">
+                <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+                    <div>
+                        <h5 class="fw-bold mb-1"><i class="fa-solid fa-compass text-primary me-2"></i>Chart Customizer</h5>
+                        <span class="text-secondary text-sm">Dataset: <strong>{{ file_obj.filename }}</strong></span>
+                    </div>
+                </div>
+
+                <form method="POST" action="{% url 'generate_chart' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="file_id" value="{{ file_obj.id }}">
+                    
+                    <div class="row g-3">
+                        {% if sheets and sheets|length > 1 %}
+                            <div class="col-md-6">
+                                <label class="form-label text-secondary fw-semibold">Select Sheet</label>
+                                <select name="sheet_name" id="sheet_select" class="form-select glass-input" onchange="window.location.href='?file_id={{ file_obj.id }}&sheet=' + this.value">
+                                    {% for sheet in sheets %}
+                                        <option value="{{ sheet }}" {% if sheet == selected_sheet %}selected{% endif %}>{{ sheet }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        {% else %}
+                            <input type="hidden" name="sheet_name" value="{% if sheets %}{{ sheets.0 }}{% else %}CSV{% endif %}">
+                        {% endif %}
+
+                        {% if selected_sheet == 'P&L Overall' or selected_sheet == 'Balance Sheet Overall' %}
+                            <!-- Financial Controls -->
+                            <div class="col-md-6">
+                                <label class="form-label text-secondary fw-semibold">Reporting Year</label>
+                                <select name="reporting_year" id="reporting_year" class="form-select glass-input" required>
+                                    {% for y in years_list %}
+                                        <option value="{{ y }}" {% if y == 2025 %}selected{% endif %}>{{ y }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label text-secondary fw-semibold">Metric Category (Table)</label>
+                                <select id="metric_section" class="form-select glass-input">
+                                    <!-- Populated by JS -->
+                                </select>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label text-secondary fw-semibold">Financial Metric / Line Item</label>
+                                <select name="financial_metric" id="financial_metric" class="form-select glass-input" required>
+                                    <!-- Populated by JS -->
+                                </select>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label text-secondary fw-semibold">Chart Type</label>
+                                <select name="chart_type" id="chart_type" class="form-select glass-input" required>
+                                    <option value="line">Line Chart (Trend)</option>
+                                    <option value="bar">Bar Chart (Trend)</option>
+                                    <option value="pie" id="chart_type_pie_option">Pie Chart (Category Breakdown)</option>
+                                </select>
+                            </div>
+                        {% else %}
+                            <!-- Standard Controls -->
+                            <div class="col-md-6">
+                                <label class="form-label text-secondary fw-semibold">Chart Type</label>
+                                <select name="chart_type" id="chart_type" class="form-select glass-input" required>
+                                    <option value="bar">Bar Chart</option>
+                                    <option value="line">Line Chart</option>
+                                    <option value="pie">Pie Chart</option>
+                                    <option value="scatter">Scatter Plot</option>
+                                    <option value="histogram">Histogram</option>
+                                </select>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label text-secondary fw-semibold">X-Axis (Primary Column)</label>
+                                <select name="x_col" id="x_col" class="form-select glass-input" required>
+                                    {% for col in columns %}
+                                        <option value="{{ col }}">{{ col }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="col-md-6" id="y_col_wrapper">
+                                <label class="form-label text-secondary fw-semibold">Y-Axis (Values/Numeric Column)</label>
+                                <select name="y_col" id="y_col" class="form-select glass-input">
+                                    <option value="">-- Auto count (For single axis) --</option>
+                                    {% for col in columns %}
+                                        <option value="{{ col }}">{{ col }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="col-12 mt-3">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="single_axis" name="single_axis">
+                                    <label class="form-check-label text-secondary fw-medium" for="single_axis">
+                                        Single Axis Mode (Ignore Y-axis; plot value counts or distributions directly)
+                                    </label>
+                                </div>
+                            </div>
+                        {% endif %}
+
+                        <div class="col-12 mt-4 text-end">
+                            <button type="submit" class="btn btn-gradient-primary px-4 py-2">
+                                <i class="fa-solid fa-wand-magic-sparkles me-1"></i>Render Chart
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Preview Card -->
+            {% if preview_data %}
+                <div class="glass-card animate-fade-in">
+                    <h6 class="fw-bold mb-3 text-secondary"><i class="fa-solid fa-table text-primary me-2"></i>Data Preview (Top 10 rows of selected sheet)</h6>
+                    <div class="table-responsive" style="max-height: 400px; overflow: auto; border-radius: 8px;">
+                        <table class="table table-hover glass-table align-middle">
+                            <thead>
+                                <tr>
+                                    {% for header in preview_data.headers %}
+                                        <th>{{ header }}</th>
+                                    {% endfor %}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for row in preview_data.rows %}
+                                    <tr>
+                                        {% for cell in row %}
+                                            <td>{{ cell }}</td>
+                                        {% endfor %}
+                                    </tr>
+                                </tbody>
+                            {% endfor %}
+                        </table>
+                    </div>
+                </div>
+            {% elif preview_error %}
+                <div class="alert alert-danger py-3">
+                    <i class="fa-solid fa-circle-exclamation me-2"></i>Failed to read file preview: {{ preview_error }}
+                </div>
+            {% endif %}
+
+        {% else %}
+            <!-- Welcome Info Card when no file selected -->
+            <div class="glass-card h-100 d-flex flex-column justify-content-center text-center p-5">
+                <i class="fa-solid fa-receipt text-secondary fa-5x mb-4 opacity-25"></i>
+                <h3 class="fw-bold">No Dataset Selected</h3>
+                <p class="text-secondary mx-auto" style="max-width: 500px;">
+                    Please upload an Excel or CSV file on the left panel, or select a previously uploaded sheet to preview columns, inspect data rows, and design custom charts.
+                </p>
+                <div class="mt-4">
+                    <i class="fa-solid fa-arrow-left text-primary animate-bounce me-2"></i>
+                    <span class="text-secondary font-medium">Use the sidebar to choose a report</span>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const financialMetrics = {
+        'P&L Overall': {
+            'summary': {
+                'label': 'Profit & Loss Summary',
+                'metrics': [
+                    { 'value': 'TURNOVER', 'text': 'Turnover' },
+                    { 'value': 'PURCHASE_MATERIALS', 'text': 'Purchase Materials' },
+                    { 'value': 'MARGIN', 'text': 'Margin' },
+                    { 'value': 'OPERATIONAL_REVENUE', 'text': 'Operational Revenue' },
+                    { 'value': 'GOODS_AND_SERVICES', 'text': 'Goods and Services (Total)' },
+                    { 'value': 'TOTAL_REMUNERATIONS', 'text': 'Total Remunerations' },
+                    { 'value': 'OTHER_OPERATING_COSTS', 'text': 'Other Operating Costs' },
+                    { 'value': 'EBITDA', 'text': 'EBITDA' },
+                    { 'value': 'AMORTISATIONS_AND_DEPRECIATIONS', 'text': 'Amortisations and Depreciations' },
+                    { 'value': 'EBIT', 'text': 'EBIT' },
+                    { 'value': 'NET_RESULT', 'text': 'Net Result' }
+                ]
+            },
+            'expenses': {
+                'label': 'Operating Expenses Breakdown',
+                'metrics': [
+                    { 'value': 'expenses_breakdown', 'text': 'All Expenses Breakdown (Pie Chart only)' },
+                    { 'value': 'RENT_BUILDING_AND_MATERIALS', 'text': 'Rent Building & Materials' },
+                    { 'value': 'MAINTENANCE_BUILDINGS_AND_EQUIPMENT', 'text': 'Maintenance Buildings & Equipment' },
+                    { 'value': 'OFFICE_COSTS_&_UTILITIES', 'text': 'Office Costs & Utilities' },
+                    { 'value': 'FUEL_COSTS', 'text': 'Fuel Costs' },
+                    { 'value': 'INSURANCE', 'text': 'Insurance' },
+                    { 'value': 'COMMISSIONS', 'text': 'Commissions' },
+                    { 'value': 'THIRD_PARTY_COSTS', 'text': 'Third Party Costs' },
+                    { 'value': 'OTHER_COST', 'text': 'Other Cost' },
+                    { 'value': 'MARKETING', 'text': 'Marketing' }
+                ]
+            },
+            'revenue': {
+                'label': 'Turnover / Revenue Breakdown',
+                'metrics': [
+                    { 'value': 'turnover_breakdown', 'text': 'Revenue Breakdown (Pie Chart only)' },
+                    { 'value': 'Intercompany_performance_services', 'text': 'Intercompany performance services' },
+                    { 'value': 'Sales_Intercompany_material', 'text': 'Sales Intercompany material' },
+                    { 'value': 'Sales_Projects_general', 'text': 'Sales Projects general' },
+                    { 'value': 'Sales_-_Other_invoices', 'text': 'Sales - Other invoices' },
+                    { 'value': 'Projects_in_progress', 'text': 'Projects in progress' },
+                    { 'value': 'Produced_Fixed_Assets', 'text': 'Produced Fixed Assets' }
+                ]
+            }
+        },
+        'Balance Sheet Overall': {
+            'assets': {
+                'label': 'Assets Summary',
+                'metrics': [
+                    { 'value': 'assets_breakdown', 'text': 'All Assets Breakdown (Pie Chart only)' },
+                    { 'value': '29/58_-_Current_Assets', 'text': 'Current Assets' },
+                    { 'value': '54/58_-_Cash_at_Bank_and_in_Hand', 'text': 'Cash at Bank & Hand' },
+                    { 'value': '40_-_Trade_Debtors', 'text': 'Trade Debtors' },
+                    { 'value': '30/36_-_Stocks', 'text': 'Stocks' },
+                    { 'value': '50/53_-_Current_Investments', 'text': 'Current Investments' },
+                    { 'value': '490/1_-_Accruals_and_Deferred_Income', 'text': 'Accruals & Deferred Income' }
+                ]
+            },
+            'liabilities': {
+                'label': 'Equity & Liabilities Summary',
+                'metrics': [
+                    { 'value': 'EQUITY_AND_LIABILITIES', 'text': 'Equity & Liabilities (Total)' },
+                    { 'value': '10/15_-_Equity', 'text': 'Equity' },
+                    { 'value': '16_-_Provisions_and_Deferred_Taxes', 'text': 'Provisions & Deferred Taxes' },
+                    { 'value': '17/49_-_Amounts_Payable', 'text': 'Amounts Payable' },
+                    { 'value': '42/48_-_Amounts_Payable_Within_One_Year', 'text': 'Amounts Payable within 1 Year' },
+                    { 'value': '44_-_Trade_Debts', 'text': 'Trade Debts' },
+                    { 'value': '45_-_Taxes,_Remuneration_and_Social_Security', 'text': 'Taxes, Remuneration & Social Security' }
+                ]
+            }
+        }
+    };
+
+    document.addEventListener("DOMContentLoaded", function() {
+        const selectedSheet = "{{ selected_sheet|safe }}";
+        const isFinancial = (selectedSheet === 'P&L Overall' || selectedSheet === 'Balance Sheet Overall');
+
+        if (isFinancial) {
+            const metricSectionSelect = document.getElementById("metric_section");
+            const financialMetricSelect = document.getElementById("financial_metric");
+            const chartTypeSelect = document.getElementById("chart_type");
+
+            const metricsData = financialMetrics[selectedSheet];
+
+            // Populate sections
+            metricSectionSelect.innerHTML = "";
+            for (const key in metricsData) {
+                const opt = document.createElement("option");
+                opt.value = key;
+                opt.textContent = metricsData[key].label;
+                metricSectionSelect.appendChild(opt);
+            }
+
+            function updateMetricsList() {
+                const selectedSection = metricSectionSelect.value;
+                const sectionData = metricsData[selectedSection];
+                financialMetricSelect.innerHTML = "";
+
+                sectionData.metrics.forEach(m => {
+                    const opt = document.createElement("option");
+                    opt.value = m.value;
+                    opt.textContent = m.text;
+                    financialMetricSelect.appendChild(opt);
+                });
+                
+                updateChartTypes();
+            }
+
+            function updateChartTypes() {
+                const selectedMetric = financialMetricSelect.value;
+                if (selectedMetric && selectedMetric.endsWith("breakdown")) {
+                    chartTypeSelect.value = "pie";
+                    Array.from(chartTypeSelect.options).forEach(opt => {
+                        if (opt.value === "pie") {
+                            opt.disabled = false;
+                            opt.selected = true;
+                        } else {
+                            opt.disabled = true;
+                        }
+                    });
+                } else {
+                    Array.from(chartTypeSelect.options).forEach(opt => {
+                        if (opt.value === "pie") {
+                            opt.disabled = true;
+                        } else {
+                            opt.disabled = false;
+                        }
+                    });
+                    if (chartTypeSelect.value === "pie") {
+                        chartTypeSelect.value = "line";
+                    }
+                }
+            }
+
+            metricSectionSelect.addEventListener("change", updateMetricsList);
+            financialMetricSelect.addEventListener("change", updateChartTypes);
+
+            // Initial load
+            updateMetricsList();
+        } else {
+            const chartTypeSelect = document.getElementById("chart_type");
+            const yColWrapper = document.getElementById("y_col_wrapper");
+            const yColSelect = document.getElementById("y_col");
+            const singleAxisCheckbox = document.getElementById("single_axis");
+
+            if (chartTypeSelect && yColWrapper) {
+                function updateAxisControls() {
+                    const chartType = chartTypeSelect.value;
+                    
+                    if (chartType === "histogram") {
+                        yColWrapper.style.display = "none";
+                        yColSelect.required = false;
+                        singleAxisCheckbox.checked = true;
+                        singleAxisCheckbox.disabled = true;
+                    } else if (chartType === "scatter") {
+                        yColWrapper.style.display = "block";
+                        yColSelect.required = true;
+                        singleAxisCheckbox.checked = false;
+                        singleAxisCheckbox.disabled = true;
+                    } else {
+                        singleAxisCheckbox.disabled = false;
+                        if (singleAxisCheckbox.checked) {
+                            yColWrapper.style.display = "none";
+                            yColSelect.required = false;
+                        } else {
+                            yColWrapper.style.display = "block";
+                            yColSelect.required = true;
+                        }
+                    }
+                }
+
+                chartTypeSelect.addEventListener("change", updateAxisControls);
+                singleAxisCheckbox.addEventListener("change", updateAxisControls);
+                
+                updateAxisControls();
+            }
+        }
+    });
+</script>
+{% endblock %}

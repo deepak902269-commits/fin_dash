@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+
+{% block title %}Sign In - Fin Dash CFO Portal{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center align-items-center" style="min-height: 70vh;">
+    <div class="col-md-5 animate-fade-in">
+        <div class="glass-card p-5">
+            <div class="text-center mb-4">
+                <i class="fa-solid fa-shield-halved text-primary fa-3x mb-3"></i>
+                <h2 class="fw-bold">Welcome Back</h2>
+                <p class="text-secondary text-sm">Sign in to your Fin Dash CFO Analytics account</p>
+            </div>
+            
+            <form method="POST" action="{% url 'login' %}">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label text-secondary fw-medium">Username</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light border-light text-secondary"><i class="fa-regular fa-user"></i></span>
+                        <input type="text" name="username" class="form-control glass-input" placeholder="Enter username" required id="id_username">
+                    </div>
+                </div>
+                <div class="mb-4">
+                    <label class="form-label text-secondary fw-medium">Password</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light border-light text-secondary"><i class="fa-solid fa-key"></i></span>
+                        <input type="password" name="password" class="form-control glass-input" placeholder="Enter password" required id="id_password">
+                    </div>
+                </div>
+                
+                <button type="submit" class="btn btn-gradient-primary w-100 py-3 fw-bold mt-2">
+                    <i class="fa-solid fa-arrow-right-to-bracket me-2"></i>Sign In
+                </button>
+            </form>
+            
+            <hr class="my-4 border-light opacity-25">
+            
+            <div class="text-center">
+                <p class="text-secondary mb-0">First time here? 
+                    <a href="{% url 'register' %}" class="text-primary fw-bold text-decoration-none">Create Account</a>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

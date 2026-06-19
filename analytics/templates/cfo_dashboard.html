@@ -1,0 +1,429 @@
+{% extends 'base.html' %}
+
+{% block title %}Fin Dash CFO Dashboard - {{ file_obj.filename }}{% endblock %}
+
+{% block content %}
+<div class="row g-4 animate-fade-in">
+    <!-- Header Section -->
+    <div class="col-12 d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <h2 class="fw-bold mb-1" style="color: var(--primary);">
+                <i class="fa-solid fa-chart-line me-2 text-primary"></i>CFO Analytics Portal
+            </h2>
+            <p class="text-secondary mb-0">Financial statements & ratio analysis: <strong>{{ file_obj.filename }}</strong></p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{% url 'portal' %}?file_id={{ file_obj.id }}" class="btn btn-glass-secondary">
+                <i class="fa-solid fa-arrow-left me-2"></i>Back to portal
+            </a>
+            <button onclick="window.print();" class="btn btn-gradient-primary">
+                <i class="fa-solid fa-print me-2"></i>Print Report
+            </button>
+        </div>
+    </div>
+
+    <!-- Filters Control Card -->
+    <div class="col-12 animate-fade-in">
+        <div class="glass-card py-3 px-4">
+            <form method="GET" class="row g-3 align-items-center">
+                <div class="col-auto">
+                    <span class="text-secondary fw-semibold text-sm"><i class="fa-regular fa-calendar-days text-primary me-1"></i>Reporting Period:</span>
+                </div>
+                <div class="col-auto">
+                    <select name="year" class="form-select form-select-sm glass-input py-1" style="min-width: 100px;">
+                        {% for y in years_list %}
+                            <option value="{{ y }}" {% if y == selected_year %}selected{% endif %}>{{ y }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-auto">
+                    <select name="month" class="form-select form-select-sm glass-input py-1 text-capitalize" style="min-width: 120px;">
+                        {% for m in months_list %}
+                            <option value="{{ m }}" {% if m|lower == selected_month|lower %}selected{% endif %}>{{ m|capfirst }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-gradient-primary btn-sm py-1 px-3">
+                        <i class="fa-solid fa-arrows-rotate me-1"></i>Apply Filter
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Dashboard Navigation Tabs -->
+    <div class="col-12">
+        <ul class="nav nav-tabs" id="cfoTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="pnl-tab" data-bs-toggle="tab" data-bs-target="#pnl-pane" type="button" role="tab" aria-controls="pnl-pane" aria-selected="true">
+                    <i class="fa-solid fa-receipt me-2"></i>Income Statement (P&L)
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="bs-tab" data-bs-toggle="tab" data-bs-target="#bs-pane" type="button" role="tab" aria-controls="bs-pane" aria-selected="false">
+                    <i class="fa-solid fa-scale-balanced me-2"></i>Balance Sheet & Liquidity
+                </button>
+            </li>
+        </ul>
+    </div>
+
+    <!-- Tab Content -->
+    <div class="tab-content mt-2" id="cfoTabsContent">
+        
+        <!-- Tab 1: Income Statement (P&L) -->
+        <div class="tab-pane fade show active" id="pnl-pane" role="tabpanel" aria-labelledby="pnl-tab">
+            <div class="row g-4">
+                <!-- KPI Summary Cards -->
+                <div class="col-md-3">
+                    <div class="glass-card">
+                        <span class="text-secondary fw-semibold text-xs">REVENUE MTD</span>
+                        <h4 class="metric-value text-truncate">${{ p.revenue_mtd|floatformat:2 }}</h4>
+                        <span class="growth-up"><i class="fa-solid fa-trend-up me-1"></i>+{{ p.revenue_mtd_growth|floatformat:2 }}% vs LY</span>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="glass-card">
+                        <span class="text-secondary fw-semibold text-xs">REVENUE YTD</span>
+                        <h4 class="metric-value text-truncate">${{ p.revenue_ytd|floatformat:2 }}</h4>
+                        <span class="growth-up"><i class="fa-solid fa-trend-up me-1"></i>+{{ p.revenue_ytd_growth|floatformat:2 }}% vs LY</span>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="glass-card">
+                        <span class="text-secondary fw-semibold text-xs">EBITDA YTD</span>
+                        <h4 class="metric-value text-truncate text-primary">${{ p.pnl_ytd.EBITDA|floatformat:2 }}</h4>
+                        <span class="text-secondary text-xs">Margin: {{ p.pnl_ytd.EBITDA_percent|floatformat:2 }}%</span>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="glass-card">
+                        <span class="text-secondary fw-semibold text-xs">NET RESULT YTD</span>
+                        <h4 class="metric-value text-truncate {% if p.pnl_ytd.NET_RESULT >= 0 %}text-primary{% else %}text-danger{% endif %}">
+                            ${{ p.pnl_ytd.NET_RESULT|floatformat:2 }}
+                        </h4>
+                        <span class="text-secondary text-xs">Post-Depreciation</span>
+                    </div>
+                </div>
+
+                <!-- comparative table -->
+                <div class="col-lg-7">
+                    <div class="glass-card h-100">
+                        <h5 class="fw-bold mb-4"><i class="fa-solid fa-table-list text-primary me-2"></i>Profit & Loss Comparison</h5>
+                        <div class="table-responsive">
+                            <table class="table table-hover glass-table align-middle">
+                                <thead>
+                                    <tr>
+                                        <th>Line Item</th>
+                                        <th class="text-end">MTD ({{ selected_month|capfirst }})</th>
+                                        <th class="text-end">YTD ({{ selected_month|capfirst }})</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for row_name, val_mtd, val_ytd, is_bold, is_highlighted in p.table_rows %}
+                                        <tr class="{% if is_highlighted %}bg-light{% endif %}">
+                                            <td class="{% if is_bold %}fw-bold text-primary{% else %}text-secondary ps-4{% endif %}">
+                                                {{ row_name }}
+                                            </td>
+                                            <td class="text-end {% if is_bold %}fw-bold{% endif %} {% if val_mtd < 0 %}text-danger{% elif val_mtd > 0 and '%' not in row_name %}text-primary{% endif %}">
+                                                {% if '%' in row_name %}
+                                                    {{ val_mtd|floatformat:2 }}%
+                                                {% else %}
+                                                    ${{ val_mtd|floatformat:2 }}
+                                                {% endif %}
+                                            </td>
+                                            <td class="text-end {% if is_bold %}fw-bold{% endif %} {% if val_ytd < 0 %}text-danger{% elif val_ytd > 0 and '%' not in row_name %}text-primary{% endif %}">
+                                                {% if '%' in row_name %}
+                                                    {{ val_ytd|floatformat:2 }}%
+                                                {% else %}
+                                                    ${{ val_ytd|floatformat:2 }}
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- charts side -->
+                <div class="col-lg-5">
+                    <div class="d-flex flex-column gap-4">
+                        <div class="glass-card">
+                            <h6 class="fw-bold mb-3"><i class="fa-solid fa-chart-pie text-primary me-2"></i>Operating Expenses YTD</h6>
+                            <div style="height: 240px; position: relative;">
+                                <canvas id="expensesChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="glass-card">
+                            <h6 class="fw-bold mb-3"><i class="fa-solid fa-chart-column text-primary me-2"></i>Intercompany Sales Performance</h6>
+                            <div style="height: 240px; position: relative;">
+                                <canvas id="salesChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 2: Balance Sheet & Liquidity -->
+        <div class="tab-pane fade" id="bs-pane" role="tabpanel" aria-labelledby="bs-tab">
+            <div class="row g-4">
+                <!-- Liquidity KPI Cards -->
+                <div class="col-md-3">
+                    <div class="glass-card">
+                        <span class="text-secondary fw-semibold text-xs" title="Current Assets / Current Liabilities">CURRENT RATIO</span>
+                        <h4 class="metric-value text-primary">{{ b.current_ratio|floatformat:3 }}</h4>
+                        <span class="text-secondary text-xs"><i class="fa-solid fa-shield me-1"></i>Benchmark: >1.0</span>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="glass-card">
+                        <span class="text-secondary fw-semibold text-xs" title="(Cash + Receivables) / Current Liabilities">QUICK RATIO (ACID TEST)</span>
+                        <h4 class="metric-value text-primary">{{ b.quick_ratio|floatformat:3 }}</h4>
+                        <span class="text-secondary text-xs"><i class="fa-solid fa-bolt me-1"></i>High liquidity ratio</span>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="glass-card">
+                        <span class="text-secondary fw-semibold text-xs" title="(Trade Debtors / Annual Sales) * 365">DAYS SALES OUTSTANDING (DSO)</span>
+                        <h4 class="metric-value text-warning">{{ b.dso|floatformat:1 }} Days</h4>
+                        <span class="text-secondary text-xs"><i class="fa-solid fa-clock me-1"></i>Average collection cycle</span>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="glass-card">
+                        <span class="text-secondary fw-semibold text-xs" title="(Trade Payables / Annual COGS) * 365">DAYS PAYABLE OUTSTANDING (DPO)</span>
+                        <h4 class="metric-value text-warning">{{ b.dpo|floatformat:1 }} Days</h4>
+                        <span class="text-secondary text-xs"><i class="fa-solid fa-clock me-1"></i>Average payment cycle</span>
+                    </div>
+                </div>
+
+                <!-- charts row -->
+                <div class="col-lg-6">
+                    <div class="glass-card h-100">
+                        <h6 class="fw-bold mb-3"><i class="fa-solid fa-cash-register text-primary me-2"></i>Cash at Bank Monthly Trend ({{ selected_year }})</h6>
+                        <div style="height: 300px; position: relative;">
+                            <canvas id="cashTrendChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-6">
+                    <div class="glass-card h-100">
+                        <h6 class="fw-bold mb-3"><i class="fa-solid fa-clock-rotate-left text-primary me-2"></i>Receivables Aging Buckets ({{ selected_month|capfirst }} {{ selected_year }})</h6>
+                        <div style="height: 300px; position: relative;">
+                            <canvas id="agingChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Liquidity breakdown table -->
+                <div class="col-12">
+                    <div class="glass-card">
+                        <h5 class="fw-bold mb-4"><i class="fa-solid fa-scale-balanced text-primary me-2"></i>Balance Sheet & Liquidity Breakdown</h5>
+                        <div class="table-responsive">
+                            <table class="table glass-table align-middle">
+                                <thead>
+                                    <tr>
+                                        <th>Asset / Liability Line Item</th>
+                                        <th>Formula Description</th>
+                                        <th class="text-end">Reporting Value (${{ selected_year }})</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td class="text-primary fw-semibold">Cash at Bank and in Hand</td>
+                                        <td class="text-secondary">Liquid cash assets</td>
+                                        <td class="text-end text-primary fw-bold">${{ b.bs_vals.CASH|floatformat:2 }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="text-primary fw-semibold">Trade Debtors (Accounts Receivable)</td>
+                                        <td class="text-secondary">Outstanding client balances</td>
+                                        <td class="text-end text-primary fw-bold">${{ b.bs_vals.DEBTORS|floatformat:2 }}</td>
+                                    </tr>
+                                    <tr class="table-light">
+                                        <td class="text-primary fw-bold text-uppercase">Total Current Assets</td>
+                                        <td class="text-secondary">Highly liquid assets</td>
+                                        <td class="text-end text-primary fw-bold">${{ b.bs_vals.CURRENT_ASSETS|floatformat:2 }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="text-primary fw-semibold">Trade Debts & Short term liabilities</td>
+                                        <td class="text-secondary">Amounts Payable Within One Year</td>
+                                        <td class="text-end text-danger fw-bold">${{ b.bs_vals.PAYABLES|floatformat:2 }}</td>
+                                    </tr>
+                                    <tr class="table-primary bg-primary bg-opacity-10">
+                                        <td class="text-primary fw-bold text-uppercase">Net Working Capital</td>
+                                        <td class="text-secondary">Current Assets - Current Liabilities</td>
+                                        <td class="text-end text-primary fw-bold">
+                                            ${{ net_working_capital|floatformat:2 }}
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        // Configure Global Chart.js Defaults
+        Chart.defaults.font.family = 'Inter, sans-serif';
+        Chart.defaults.font.size = 11;
+        Chart.defaults.color = '#475569'; // Slate 600
+
+        // 1. Operating Expenses Doughnut
+        const ctxExpenses = document.getElementById('expensesChart').getContext('2d');
+        const expenseLabels = [{% for name in p.expense_names %}"{{ name }}",{% endfor %}];
+        const expenseValues = [{% for val in p.expense_values %}{{ val }},{% endfor %}];
+        
+        new Chart(ctxExpenses, {
+            type: 'doughnut',
+            data: {
+                labels: expenseLabels,
+                datasets: [{
+                    data: expenseValues.map(v => Math.abs(v)),
+                    backgroundColor: [
+                        '#1e3a8a', '#2563eb', '#3b82f6', '#60a5fa', '#93c5fd', 
+                        '#475569', '#64748b', '#94a3b8', '#cbd5e1'
+                    ],
+                    borderWidth: 1,
+                    borderColor: '#ffffff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'right',
+                        labels: {
+                            color: '#475569',
+                            font: { family: 'Inter', size: 9 }
+                        }
+                    }
+                }
+            }
+        });
+
+        // 2. Intercompany Sales Bar
+        const ctxSales = document.getElementById('salesChart').getContext('2d');
+        const salesLabels = [{% for name in p.sales_names %}"{{ name }}",{% endfor %}];
+        const salesValues = [{% for val in p.sales_values %}{{ val }},{% endfor %}];
+
+        new Chart(ctxSales, {
+            type: 'bar',
+            data: {
+                labels: salesLabels,
+                datasets: [{
+                    data: salesValues,
+                    backgroundColor: '#1e3a8a',
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: {
+                        ticks: { color: '#475569', font: { family: 'Inter', size: 9 } },
+                        grid: { color: '#f1f5f9' }
+                    },
+                    x: {
+                        ticks: { color: '#475569', font: { family: 'Inter', size: 9 } },
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+
+        // 3. Cash Trend Line Chart (BS Tab)
+        const ctxCash = document.getElementById('cashTrendChart').getContext('2d');
+        const cashLabels = [{% for m in cash_months %}"{{ m }}",{% endfor %}];
+        const cashValues = [{% for v in cash_balances %}{{ v }},{% endfor %}];
+
+        new Chart(ctxCash, {
+            type: 'line',
+            data: {
+                labels: cashLabels,
+                datasets: [{
+                    label: 'Cash Position ($)',
+                    data: cashValues,
+                    borderColor: '#2563eb',
+                    backgroundColor: 'rgba(37, 99, 235, 0.05)',
+                    borderWidth: 2.5,
+                    fill: true,
+                    tension: 0.3,
+                    pointBackgroundColor: '#1d4ed8',
+                    pointBorderColor: '#fff',
+                    pointHoverRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: {
+                        ticks: { color: '#475569', font: { family: 'Inter', size: 9 } },
+                        grid: { color: '#f1f5f9' }
+                    },
+                    x: {
+                        ticks: { color: '#475569', font: { family: 'Inter', size: 9 } },
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+
+        // 4. Aging Receivables Bar (BS Tab)
+        const ctxAging = document.getElementById('agingChart').getContext('2d');
+        const agingLabels = [{% for l in aging_labels %}"{{ l }}",{% endfor %}];
+        const agingValues = [{% for v in aging_values %}{{ v }},{% endfor %}];
+
+        new Chart(ctxAging, {
+            type: 'bar',
+            data: {
+                labels: agingLabels,
+                datasets: [{
+                    data: agingValues,
+                    backgroundColor: '#475569',
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: {
+                        ticks: { color: '#475569', font: { family: 'Inter', size: 9 } },
+                        grid: { color: '#f1f5f9' }
+                    },
+                    x: {
+                        ticks: { color: '#475569', font: { family: 'Inter', size: 9 } },
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+    });
+</script>
+{% endblock %}

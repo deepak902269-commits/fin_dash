@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+
+{% block title %}View Chart - {{ chart.title }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center animate-fade-in">
+    <div class="col-lg-10">
+        <div class="glass-card">
+            <!-- Header buttons -->
+            <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+                <div>
+                    <h3 class="fw-bold mb-1"><i class="fa-solid fa-chart-simple text-primary me-2"></i>{{ chart.title }}</h3>
+                    <p class="text-secondary text-sm mb-0">
+                        Type: <span class="badge bg-primary text-white text-capitalize fw-bold">{{ chart.chart_type }}</span> | 
+                        Sheet: <span class="text-primary">{{ chart.sheet_name }}</span> | 
+                        Source: <span class="text-secondary">{{ chart.uploaded_file.filename }}</span>
+                    </p>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="{% url 'portal' %}?file_id={{ chart.uploaded_file.id }}&sheet={{ chart.sheet_name }}" class="btn btn-glass-secondary">
+                        <i class="fa-solid fa-arrow-left me-2"></i>Back to Designer
+                    </a>
+                    <a href="{{ chart.image.url }}" download="{{ chart.title|slugify }}.png" class="btn btn-gradient-primary">
+                        <i class="fa-solid fa-download me-2"></i>Download PNG
+                    </a>
+                </div>
+            </div>
+
+            <!-- Chart Image display -->
+            <div class="text-center bg-white p-4 rounded-3 mb-4 shadow-sm border border-light">
+                <img src="{{ chart.image.url }}" alt="{{ chart.title }}" class="img-fluid rounded-3 max-w-100" style="max-height: 550px;">
+            </div>
+
+            <!-- Details Section -->
+            <div class="row g-4">
+                <div class="col-md-6">
+                    <div class="metric-card h-100">
+                        <h6 class="fw-bold text-secondary mb-3"><i class="fa-solid fa-gear text-primary me-2"></i>Parameters</h6>
+                        <table class="table table-borderless text-secondary text-sm mb-0">
+                            <tr>
+                                <td class="ps-0 fw-semibold">X-Axis Column:</td>
+                                <td class="text-primary">{{ chart.x_column }}</td>
+                            </tr>
+                            {% if chart.y_column %}
+                            <tr>
+                                <td class="ps-0 fw-semibold">Y-Axis Column:</td>
+                                <td class="text-primary">{{ chart.y_column }}</td>
+                            </tr>
+                            {% endif %}
+                            <tr>
+                                <td class="ps-0 fw-semibold">Rendered:</td>
+                                <td>{{ chart.created_at|date:"M d, Y H:i:s" }}</td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="metric-card h-100 d-flex flex-column justify-content-center">
+                        <h6 class="fw-bold text-secondary mb-2"><i class="fa-solid fa-cloud-arrow-down text-primary me-2"></i>Export</h6>
+                        <p class="text-secondary text-sm">Download this visualization as a high-resolution PNG image directly to your local computer, or view all previous charts generated in the history tab.</p>
+                        <div class="d-flex gap-2 mt-2">
+                            <a href="{% url 'history' %}" class="btn btn-sm btn-glass-secondary">
+                                <i class="fa-solid fa-clock-rotate-left me-1"></i>View History
+                            </a>
+                            <a href="{{ chart.image.url }}" target="_blank" class="btn btn-sm btn-glass-secondary">
+                                <i class="fa-solid fa-maximize me-1"></i>Expand Image
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

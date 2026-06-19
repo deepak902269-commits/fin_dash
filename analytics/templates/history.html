@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+
+{% block title %}History Log - Fin Dash CFO Portal{% endblock %}
+
+{% block content %}
+<div class="row g-4 animate-fade-in">
+    <!-- Header -->
+    <div class="col-12">
+        <h3 class="fw-bold mb-1"><i class="fa-solid fa-clock-rotate-left text-primary me-2"></i>History Log</h3>
+        <p class="text-secondary mb-0">View previous spreadsheet imports and download generated visualizations.</p>
+    </div>
+
+    <!-- Left Column: Uploaded Files -->
+    <div class="col-md-5">
+        <div class="glass-card h-100">
+            <h5 class="fw-bold mb-4"><i class="fa-solid fa-file-invoice text-primary me-2"></i>Report Imports</h5>
+            {% if user_files %}
+                <div class="list-group list-group-flush border-0">
+                    {% for f in user_files %}
+                        <div class="list-group-item bg-transparent border-0 px-0 py-3 d-flex justify-content-between align-items-center border-bottom border-light">
+                            <div>
+                                <h6 class="mb-1 text-primary fw-bold text-truncate" style="max-width: 240px;">
+                                    <i class="fa-solid {% if f.file_extension == '.csv' %}fa-file-csv{% else %}fa-file-excel{% endif %} me-2 text-primary"></i>{{ f.filename }}
+                                </h6>
+                                <div class="text-xs text-secondary opacity-75">
+                                    Imported: {{ f.uploaded_at|date:"M d, Y" }}
+                                </div>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <a href="{% url 'portal' %}?file_id={{ f.id }}" class="btn btn-sm btn-gradient-primary" title="Open Customizer">
+                                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                                </a>
+                                <a href="{% url 'delete_file' f.id %}" class="btn btn-sm btn-outline-danger" onclick="return confirm('Remove file and all associated saved charts?');" title="Delete">
+                                    <i class="fa-regular fa-trash-can"></i>
+                                </a>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="text-center py-5">
+                    <i class="fa-regular fa-folder-open text-secondary fa-3x mb-3 opacity-25"></i>
+                    <p class="text-secondary mb-0">No imports registered.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Right Column: Saved Charts -->
+    <div class="col-md-7">
+        <div class="glass-card h-100">
+            <h5 class="fw-bold mb-4"><i class="fa-solid fa-image text-primary me-2"></i>Saved Visualizations</h5>
+            {% if user_charts %}
+                <div class="row g-3">
+                    {% for c in user_charts %}
+                        <div class="col-sm-6">
+                            <div class="metric-card p-3 d-flex flex-column h-100 bg-white border border-light shadow-sm" style="border-radius: 12px;">
+                                <div class="text-center mb-3 rounded-2" style="background: #f8fafc; padding: 10px; height: 130px; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid #e2e8f0; border-radius: 8px;">
+                                    <a href="{% url 'chart_detail' c.id %}">
+                                        <img src="{{ c.image.url }}" alt="{{ c.title }}" class="img-fluid rounded" style="max-height: 110px;">
+                                    </a>
+                                </div>
+                                <h6 class="fw-bold text-truncate text-primary mb-1" title="{{ c.title }}">{{ c.title }}</h6>
+                                <p class="text-secondary text-xs mb-2 text-truncate" style="font-size: 0.75rem;" title="Source: {{ c.uploaded_file.filename }}">
+                                    Source: {{ c.uploaded_file.filename }}
+                                </p>
+                                <div class="mt-auto d-flex justify-content-between align-items-center">
+                                    <span class="badge bg-secondary text-capitalize py-1 text-xs" style="font-size: 0.7rem;">{{ c.chart_type }}</span>
+                                    <div class="d-flex gap-1">
+                                        <a href="{{ c.image.url }}" download="{{ c.title|slugify }}.png" class="btn btn-xs btn-outline-primary py-1 px-2" title="Download PNG" style="font-size: 0.8rem;">
+                                            <i class="fa-solid fa-download"></i>
+                                        </a>
+                                        <a href="{% url 'delete_chart' c.id %}" class="btn btn-xs btn-outline-danger py-1 px-2" onclick="return confirm('Delete this saved chart?');" title="Delete Chart" style="font-size: 0.8rem;">
+                                             <i class="fa-regular fa-trash-can"></i>
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="text-center py-5">
+                    <i class="fa-regular fa-image text-secondary fa-3x mb-3 opacity-25"></i>
+                    <p class="text-secondary mb-0">No visualizations saved.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
